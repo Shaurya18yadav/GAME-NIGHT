@@ -201,6 +201,9 @@ export class RoomManager {
     const sockets = room.users.get(user.id) ?? new Set<string>();
     sockets.add(socket.id); room.users.set(user.id, sockets);
     this.publish(room, false);
+    socket.emit('webrtc:voice-roster', {
+      activeVoiceUsers: Array.from(room.voiceUsers)
+    });
   }
 
   disconnect(socket: Socket): void {

@@ -13,6 +13,7 @@ import { RulebookModal } from './components/RulebookModal';
 import { GameChatPanel } from './components/GameChatPanel';
 import { ReactionWheel } from './components/ReactionWheel';
 import { VoiceChatBar } from './components/VoiceChatBar';
+import { VoiceChatProvider } from './context/VoiceChatContext';
 import { FloatingReactionOverlay, type EmoteBroadcastEvent } from './components/FloatingReactionOverlay';
 import { ShareInviteModal } from './components/ShareInviteModal';
 
@@ -42,6 +43,13 @@ export const COUNTRIES: Record<string, { name: string; flag: string }> = {
   ES: { name: 'Spain', flag: '🇪🇸' },
   MX: { name: 'Mexico', flag: '🇲🇽' },
   IT: { name: 'Italy', flag: '🇮🇹' }
+};
+
+export const clearLeftRoomStatus = (roomCode?: string) => {
+  if (!roomCode) return;
+  try {
+    sessionStorage.removeItem(`left_room_${roomCode.trim().toUpperCase()}`);
+  } catch {}
 };
 
 export const ALL_ACHIEVEMENTS = [
@@ -477,9 +485,11 @@ function MainHubLanding({ user, setUser, ensureGuest, serverStats }: { user?: Us
       await ensureGuest();
       const publicRoom = lobbyRooms.find((r) => !r.isPrivate && r.players < r.maxPlayers);
       if (publicRoom) {
+        clearLeftRoomStatus(publicRoom.code);
         navigate(`/room/${publicRoom.code}`);
       } else {
         const res = await api.createRoom({ gameType: 'uno', isPrivate: false, maxPlayers: 4, botCount: 0, rules: { stacking: true } });
+        clearLeftRoomStatus(res.room.code);
         navigate(`/room/${res.room.code}`);
       }
     } catch (err: any) {
@@ -495,6 +505,7 @@ function MainHubLanding({ user, setUser, ensureGuest, serverStats }: { user?: Us
       setRoomCodeMsg(`Joining room #${code}…`);
       try {
         await ensureGuest();
+        clearLeftRoomStatus(code);
         navigate(`/room/${code}`);
       } catch (err) {
         setRoomCodeMsg(err instanceof Error ? err.message : 'Room not found.');
@@ -888,6 +899,7 @@ function MainHubLanding({ user, setUser, ensureGuest, serverStats }: { user?: Us
           initialGameType={createGameType}
           onClose={() => setCreateModalOpen(false)}
           onRoomCreated={(room) => {
+            clearLeftRoomStatus(room.code);
             setCreateModalOpen(false);
             navigate(`/room/${room.code}`);
           }}
@@ -966,6 +978,7 @@ function Home({ user, setUser, ensureGuest, serverStats }: { user?: User; setUse
         options = { isPrivate: true, maxPlayers: 4, botCount: 3, targetScore: 500, maxRounds: 5, rules: {} };
       }
       const { room } = await api.createRoom(options);
+      clearLeftRoomStatus(room.code);
       navigate(`/room/${room.code}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not create room.');
@@ -978,6 +991,7 @@ function Home({ user, setUser, ensureGuest, serverStats }: { user?: User; setUse
     setRoomCodeMsg(`Checking room #${code}...`);
     try {
       await ensureGuest();
+      clearLeftRoomStatus(code);
       navigate(`/room/${code}`);
     } catch (err) {
       setRoomCodeMsg(err instanceof Error ? err.message : 'Room not found. Check code.');
@@ -1266,6 +1280,7 @@ function Lobby({ ensureGuest, serverStats }: { ensureGuest: () => Promise<User>;
         maxRounds: 5,
         rules: {}
       });
+      clearLeftRoomStatus(room.code);
       navigate(`/room/${room.code}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not create room.');
@@ -1348,7 +1363,10 @@ function Lobby({ ensureGuest, serverStats }: { ensureGuest: () => Promise<User>;
                   type="button"
                   className="primary width-full"
                   disabled={room.players >= room.maxPlayers}
-                  onClick={() => navigate(`/room/${room.code}`)}
+                  onClick={() => {
+                    clearLeftRoomStatus(room.code);
+                    navigate(`/room/${room.code}`);
+                  }}
                 >
                   {room.players >= room.maxPlayers ? 'Table Full' : `Join Room ${room.code} →`}
                 </button>
@@ -1379,6 +1397,7 @@ function Lobby({ ensureGuest, serverStats }: { ensureGuest: () => Promise<User>;
             try {
               await ensureGuest();
               const { room } = await api.createRoom(options);
+              clearLeftRoomStatus(room.code);
               navigate(`/room/${room.code}`);
             } catch (reason) {
               setError(reason instanceof Error ? reason.message : 'Could not create room.');
@@ -2273,7 +2292,22 @@ function ProfileView({ user, setUser, ensureGuest }: { user?: User; setUser: (us
   );
 }
 
-function Room({
+function Room(props: {
+  user?: User;
+  ensureGuest: () => Promise<User>;
+  socket?: Socket | null;
+  connectionStatus?: 'connected' | 'connecting' | 'disconnected';
+  latency?: number;
+}) {
+  const { code = '' } = useParams();
+  return (
+    <VoiceChatProvider socket={props.socket || null} currentUserId={props.user?.id || ''} roomCode={code.toUpperCase()}>
+      <RoomInner {...props} />
+    </VoiceChatProvider>
+  );
+}
+
+function RoomInner({
   user,
   ensureGuest,
   socket,
@@ -2307,6 +2341,13 @@ function Room({
   const [showInviteModal, setShowInviteModal] = useState(false);
 
   useEffect(() => {
+    if (!code) return;
+    const upperCode = code.toUpperCase();
+    if (sessionStorage.getItem(`left_room_${upperCode}`)) {
+      navigate('/lobby', { replace: true });
+      return;
+    }
+
     let live = true;
     (async () => {
       try {
@@ -2371,7 +2412,7 @@ function Room({
         socket.emit('room:leave');
       }
     };
-  }, [code, socket]);
+  }, [code, socket, navigate]);
 
   useEffect(() => { if (!state?.topCard) return; const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain(); gain.gain.value = 0.015; oscillator.frequency.value = 420; oscillator.connect(gain).connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.05); return () => { void context.close(); }; }, [state?.topCard?.id]);
   useEffect(() => {
@@ -2382,21 +2423,28 @@ function Room({
   useEffect(() => { setSelected(undefined); setSwap(''); }, [state?.currentPlayerId, state?.topCard?.id]);
   useEffect(() => {
     const handlePopState = () => {
+      const upperCode = (code || '').toUpperCase();
       if (state?.status === 'playing' && !state.isSpectator) {
-        window.history.pushState(null, '', window.location.href);
         setConfirmLeaveModal(true);
       } else {
+        if (upperCode) {
+          sessionStorage.setItem(`left_room_${upperCode}`, 'true');
+        }
         socket?.emit('room:leave');
+        navigate('/lobby', { replace: true });
       }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [state?.status, state?.isSpectator, socket]);
+  }, [state?.status, state?.isSpectator, socket, code, navigate]);
 
   const emit = (event: string, payload = {}) => socket?.emit(event, payload);
   const handleLeaveRoom = () => {
+    if (code) {
+      sessionStorage.setItem(`left_room_${code.toUpperCase()}`, 'true');
+    }
     emit('room:leave');
-    navigate('/lobby');
+    navigate('/lobby', { replace: true });
   };
 
   const self = state?.players?.find((player) => player.isYou);
@@ -2558,8 +2606,11 @@ function Room({
               if (state.status === 'playing' && !state.isSpectator) {
                 setConfirmLeaveModal(true);
               } else {
+                if (code) {
+                  sessionStorage.setItem(`left_room_${code.toUpperCase()}`, 'true');
+                }
                 emit('room:leave');
-                navigate('/lobby');
+                navigate('/lobby', { replace: true });
               }
             }}
           >
@@ -2893,9 +2944,12 @@ function Room({
           user={user}
           onRematch={() => emit(state.status === 'match-over' ? 'match:rematch' : 'round:next')}
           onLeave={() => {
+            if (code) {
+              sessionStorage.setItem(`left_room_${code.toUpperCase()}`, 'true');
+            }
             emit('room:leave');
             socket?.disconnect();
-            navigate('/lobby');
+            navigate('/lobby', { replace: true });
           }}
           onSaveStats={() => navigate('/profile')}
         />
@@ -2911,16 +2965,27 @@ function Room({
               Are you sure you want to leave this game while it is in progress? Your current hand will be forfeited and your seat will be replaced by an AI bot.
             </p>
             <div className="modal-button-row">
-              <button className="secondary" onClick={() => setConfirmLeaveModal(false)}>
+              <button
+                className="secondary"
+                onClick={() => {
+                  if (code) {
+                    clearLeftRoomStatus(code);
+                  }
+                  setConfirmLeaveModal(false);
+                }}
+              >
                 Stay in Game
               </button>
               <button
                 className="primary leave-confirm-btn"
                 onClick={() => {
+                  if (code) {
+                    sessionStorage.setItem(`left_room_${code.toUpperCase()}`, 'true');
+                  }
                   emit('room:leave');
                   socket?.disconnect();
                   setConfirmLeaveModal(false);
-                  navigate('/lobby');
+                  navigate('/lobby', { replace: true });
                 }}
               >
                 Leave Game

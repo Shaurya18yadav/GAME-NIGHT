@@ -4,6 +4,7 @@ import type { GameSnapshot, RoomMeta, User } from '../types';
 import { GameChatPanel } from './GameChatPanel';
 import { ReactionWheel } from './ReactionWheel';
 import { VoiceChatBar } from './VoiceChatBar';
+import { useVoiceChat } from '../context/VoiceChatContext';
 import { ShareInviteModal } from './ShareInviteModal';
 
 interface CommonPreMatchLobbyProps {
@@ -43,6 +44,7 @@ export function CommonPreMatchLobby({
 }: CommonPreMatchLobbyProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const { activeVoiceUsers, speakingUsers } = useVoiceChat();
 
   const roomCode = snapshot?.roomId || roomMeta?.code || '------';
   const gameType = snapshot?.gameType || roomMeta?.gameType || 'uno';
@@ -282,6 +284,25 @@ export function CommonPreMatchLobby({
                       {assignedPlayer ? (
                         <div>
                           <strong>{assignedPlayer.username} {assignedPlayer.id === me?.id ? '(You)' : ''}</strong>
+                          {activeVoiceUsers.includes(assignedPlayer.id) && (
+                            <span
+                              style={{
+                                marginLeft: '0.35rem',
+                                fontSize: '0.7rem',
+                                color: speakingUsers.has(assignedPlayer.id) ? '#4ade80' : '#86efac',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '2px',
+                                background: speakingUsers.has(assignedPlayer.id) ? 'rgba(74,222,128,0.25)' : 'rgba(34,197,94,0.15)',
+                                border: speakingUsers.has(assignedPlayer.id) ? '1px solid #4ade80' : '1px solid rgba(34,197,94,0.3)',
+                                padding: '0.05rem 0.3rem',
+                                borderRadius: '4px'
+                              }}
+                              title={speakingUsers.has(assignedPlayer.id) ? 'Speaking now' : 'In Voice Chat'}
+                            >
+                              🎙️{speakingUsers.has(assignedPlayer.id) ? ' 🔊' : ''}
+                            </span>
+                          )}
                           {assignedPlayer.isBot && <span style={{ fontSize: '0.7rem', background: '#3b82f622', color: '#60a5fa', padding: '0.1rem 0.4rem', borderRadius: '4px', marginLeft: '0.3rem' }}>BOT</span>}
                           {assignedPlayer.ready && <div style={{ color: '#4ade80', fontSize: '0.75rem', fontWeight: 'bold', marginTop: '0.2rem' }}>✓ Ready</div>}
                         </div>
@@ -338,8 +359,27 @@ export function CommonPreMatchLobby({
                       {p.isBot ? '🤖' : (p.username.slice(0, 2).toUpperCase())}
                     </div>
                     <div>
-                      <div style={{ fontWeight: 'bold', fontSize: '0.9rem', color: '#fff' }}>
-                        {p.username} {p.isYou && '(You)'}
+                      <div style={{ fontWeight: 'bold', fontSize: '0.9rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>{p.username} {p.isYou && '(You)'}</span>
+                        {activeVoiceUsers.includes(p.id) && (
+                          <span
+                            style={{
+                              fontSize: '0.72rem',
+                              color: speakingUsers.has(p.id) ? '#4ade80' : '#86efac',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '2px',
+                              background: speakingUsers.has(p.id) ? 'rgba(74,222,128,0.25)' : 'rgba(34,197,94,0.15)',
+                              border: speakingUsers.has(p.id) ? '1px solid #4ade80' : '1px solid rgba(34,197,94,0.3)',
+                              padding: '0.08rem 0.35rem',
+                              borderRadius: '4px',
+                              fontWeight: 600
+                            }}
+                            title={speakingUsers.has(p.id) ? 'Speaking now' : 'In Voice Chat'}
+                          >
+                            🎙️{speakingUsers.has(p.id) ? ' 🔊' : ''}
+                          </span>
+                        )}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
                         {p.isHost || p.id === roomMeta?.hostId ? '👑 Room Host' : p.isBot ? 'AI Bot' : 'Player'}

@@ -565,6 +565,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
         maxPlayers: mode,
         botCount: 0
       });
+      sessionStorage.removeItem(`left_room_${res.room.code.toUpperCase()}`);
       navigate(`/room/${res.room.code}`);
     } catch (err: any) {
       console.error('Quick match fallback to local match:', err);
@@ -606,6 +607,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
         maxPlayers: 4,
         botCount: 0 // Zero bots! Real players will join this room.
       });
+      sessionStorage.removeItem(`left_room_${res.room.code.toUpperCase()}`);
       navigate(`/room/${res.room.code}`);
     } catch (err: any) {
       setPrivateRoomError(err?.message || 'Failed to create room with this code.');
@@ -634,6 +636,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
     }
     try {
       await ensureGuest?.();
+      sessionStorage.removeItem(`left_room_${cleanCode}`);
       navigate(`/room/${cleanCode}`);
     } catch (err: any) {
       setCodeError(err?.message || 'Failed to join room.');
@@ -1369,7 +1372,21 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
           </div>
 
           <div style={{ display: 'flex', gap: '0.8rem' }}>
-            <button type="button" onClick={(e) => { e.preventDefault(); setView('home'); }} className="btn btn-secondary" style={{ flex: 1 }}>Leave Room</button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                if (onLeaveRoom) {
+                  onLeaveRoom();
+                } else {
+                  setView('home');
+                }
+              }}
+              className="btn btn-secondary"
+              style={{ flex: 1 }}
+            >
+              Leave Room
+            </button>
             <button type="button" onClick={(e) => { e.preventDefault(); launchMatchFromWaitingRoom(); }} className="btn btn-primary" style={{ flex: 2, padding: '0.85rem', fontSize: '1.1rem' }}>🚀 START MATCH NOW</button>
           </div>
         </div>
@@ -1884,7 +1901,20 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
             </div>
 
             <div style={{ display: 'flex', gap: '0.8rem' }}>
-              <button onClick={() => setView('home')} className="btn btn-secondary" style={{ flex: 1 }}>Home</button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onLeaveRoom) {
+                    onLeaveRoom();
+                  } else {
+                    setView('home');
+                  }
+                }}
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+              >
+                Home
+              </button>
               <button onClick={() => initBoardGame()} className="btn btn-primary" style={{ flex: 1 }}>Play Again 🔄</button>
             </div>
           </div>
