@@ -101,7 +101,7 @@ function InteractiveRollingDiceWidget() {
             outline: 'none'
           }}
         >
-          <span style={{ fontSize: '3.5rem', fontWeight: 800, color: '#ffffff', fontFamily: 'Fredoka, sans-serif', textShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>
+          <span style={{ fontSize: '3.5rem', fontWeight: 800, color: '#ffffff', fontFamily: 'var(--font-heading)', textShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>
             {diceVal}
           </span>
           <span style={{ fontSize: '0.72rem', fontWeight: 'bold', color: 'rgba(255,255,255,0.9)', textTransform: 'uppercase' }}>
@@ -137,6 +137,7 @@ interface Token {
   pos: number;
   inYard: boolean;
   isHome: boolean;
+  serverTokenId?: string;
 }
 
 interface PlayerSlot {
@@ -475,8 +476,28 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
         if (snapshot.ludoState) {
           const ls = snapshot.ludoState;
           if (ls.turnColor) setTurn(ls.turnColor);
-          if (ls.dice !== undefined && ls.dice !== null) setDiceVal(ls.dice);
+          if (ls.dice !== undefined && ls.dice !== null) {
+            setDiceVal(ls.dice);
+            setLastRollVal(ls.dice);
+            setShowRollHighlight(true);
+            setTimeout(() => setShowRollHighlight(false), 1500);
+          }
           setMustMove(ls.phase === 'awaiting-choice');
+
+          if (ls.phase === 'gameover' || snapshot.status === 'match-over') {
+            const winColor = ls.winnerColor || (snapshot.winnerId ? snapshot.players?.find((p: any) => p.id === snapshot.winnerId)?.ludoColor : undefined) || ls.rankings?.[0];
+            const winPlayer = snapshot.players?.find((p: any) => p.ludoColor === winColor || p.id === snapshot.winnerId);
+            setWinner(winPlayer?.username || (winColor ? getColorConfig(winColor).name : 'Player'));
+            if (playerSlots.length > 0) {
+              const sorted = [...playerSlots].sort((a, b) => {
+                if (a.color === winColor) return -1;
+                if (b.color === winColor) return 1;
+                return 0;
+              });
+              setRankings(sorted);
+            }
+            setResultModal(true);
+          }
 
           if (ls.tokens) {
             const synced: Token[] = [];
@@ -491,7 +512,8 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
                   color: c,
                   pos: pos,
                   inYard: pos === -1,
-                  isHome: pos >= 56
+                  isHome: pos >= 56,
+                  serverTokenId: sTok?.id || `${c}-${i}`
                 });
               }
             }
@@ -563,8 +585,9 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
         gameType: 'ludo',
         isPrivate: false,
         maxPlayers: mode,
-        botCount: 0
-      });
+        botCount: mode - 1,
+        ludoColor: userColor
+      } as any);
       sessionStorage.removeItem(`left_room_${res.room.code.toUpperCase()}`);
       navigate(`/room/${res.room.code}`);
     } catch (err: any) {
@@ -605,8 +628,9 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
         isPrivate: true,
         customCode: cleanCode || undefined,
         maxPlayers: 4,
-        botCount: 0 // Zero bots! Real players will join this room.
-      });
+        botCount: 0,
+        ludoColor: userColor
+      } as any);
       sessionStorage.removeItem(`left_room_${res.room.code.toUpperCase()}`);
       navigate(`/room/${res.room.code}`);
     } catch (err: any) {
@@ -713,10 +737,18 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
     setView('board');
   };
 
+  const canRoll = !winner && !isRolling && !mustMove && (
+    snapshot?.ludoState
+      ? (turn === userColor && snapshot.ludoState.phase === 'awaiting-roll' && !snapshot.isSpectator)
+      : (turn === userColor && diceVal === null)
+  );
+
   const handleRollDice = () => {
     if (isRolling || mustMove || !!winner) return;
 
     if (socket && snapshot?.ludoState) {
+      if (snapshot.ludoState.phase !== 'awaiting-roll') return;
+      if (turn !== userColor) return;
       // Authoritative backend dice roll
       setIsRolling(true);
       setShowRollHighlight(true);
@@ -725,6 +757,9 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
       setTimeout(() => setShowRollHighlight(false), 2000);
       return;
     }
+
+    if (turn !== userColor && !slots.find((s) => s.color === turn)?.isBot) return;
+    if (diceVal !== null) return; // Prevent double roll while waiting for turn transition or movement
 
     setIsRolling(true);
     let count = 0;
@@ -776,8 +811,11 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
 
     if (!extraTurn) {
       setConsecutiveSixes(0);
+      const CLOCKWISE_LUDO_COLORS: ('red' | 'green' | 'blue' | 'yellow')[] = ['red', 'green', 'blue', 'yellow'];
       const activeColors: ('red' | 'green' | 'blue' | 'yellow')[] =
-        slots.length > 0 ? (slots.map((s) => s.color) as ('red' | 'green' | 'blue' | 'yellow')[]) : ['red', 'green', 'blue', 'yellow'];
+        slots.length > 0
+          ? CLOCKWISE_LUDO_COLORS.filter((c) => slots.some((s) => s.color === c))
+          : CLOCKWISE_LUDO_COLORS;
       const idx = activeColors.indexOf(turn);
       const nextIdx = idx >= 0 ? (idx + 1) % activeColors.length : 0;
       const nextColor = activeColors[nextIdx] || 'red';
@@ -866,16 +904,18 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
 
   const moveToken = (token: Token) => {
     const currentTurn = turn || userColor || 'red';
-    if (token.color !== currentTurn || !mustMove || diceVal === null) return;
-    if (token.inYard && diceVal !== 6) return;
-    if (!token.inYard && token.pos + diceVal > 56) return;
+    if (token.color !== currentTurn) return;
 
     if (socket && snapshot?.ludoState) {
       // Authoritative backend token move
-      const tokenId = `${token.color}-${token.id % 4}`;
+      const tokenId = token.serverTokenId || `${token.color}-${token.id % 4}`;
       socket.emit('ludo:move', { tokenId });
       return;
     }
+
+    if (!mustMove || diceVal === null) return;
+    if (token.inYard && diceVal !== 6) return;
+    if (!token.inYard && token.pos + diceVal > 56) return;
 
     let newTokens = [...tokens];
     let extraTurn = diceVal === 6;
@@ -1152,7 +1192,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
           <div className="wrap">
             <div className="ctaband" style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(59,130,246,0.3) 100%)', border: '1px solid rgba(45,212,191,0.4)', borderRadius: '1.5rem', padding: '2.5rem 3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
               <div>
-                <h2 style={{ fontSize: '2.2rem', fontFamily: 'Fredoka, sans-serif', color: '#fff', margin: '0 0 0.5rem 0' }}>Your seat's open. Roll the die and find out.</h2>
+                <h2 style={{ fontSize: '2.2rem', fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#fff', margin: '0 0 0.5rem 0' }}>Your seat's open. Roll the die and find out.</h2>
                 <p style={{ color: '#cbd5e1', margin: 0, maxWidth: '600px' }}>No account needed to try a match — sign in later to save your stats and climb the Ludo Kingdom leaderboard.</p>
               </div>
               <button type="button" className="btn btn-primary" onClick={() => handleQuickMatch(4)} style={{ padding: '0.9rem 1.8rem', fontSize: '1.05rem' }}>
@@ -1167,7 +1207,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
           <div className="modal-backdrop" onClick={() => setHowModal(false)}>
             <div className="modal panel" onClick={(e) => e.stopPropagation()} style={{ background: '#0f172a', padding: '2rem', borderRadius: '1.5rem', border: '1.5px solid #2dd4bf', color: '#fff', maxWidth: '540px' }}>
               <button className="close" onClick={() => setHowModal(false)}>×</button>
-              <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#fbbf24', marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#fbbf24', marginTop: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span>👑</span> Official Ludo Kingdom Rules
               </h2>
               <ul style={{ lineHeight: '1.8', color: '#cbd5e1', fontSize: '0.92rem', paddingLeft: '1.2rem' }}>
@@ -1197,7 +1237,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
       <div className="landing-v2-container" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
         <div style={{ background: 'rgba(15,23,42,0.9)', border: '1px solid #2dd4bf', borderRadius: '1.5rem', padding: '2.5rem', maxWidth: '480px', width: '100%', boxShadow: '0 20px 50px rgba(0,0,0,0.6)' }}>
           <div className="dice-spinning" style={{ fontSize: '4rem', marginBottom: '1rem' }}>🎲</div>
-          <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#2dd4bf', margin: 0 }}>Finding Opponents...</h2>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#2dd4bf', margin: 0 }}>Finding Opponents...</h2>
           <p style={{ color: '#94a3b8', margin: '0.5rem 0 1.5rem 0' }}>Searching for {playerMode}P Ludo Kingdom players</p>
 
           <div style={{ background: 'rgba(30,41,59,0.8)', padding: '1rem', borderRadius: '12px', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-around' }}>
@@ -1230,7 +1270,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
     return (
       <div className="landing-v2-container" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ background: 'rgba(15,23,42,0.95)', border: '1px solid #2dd4bf', borderRadius: '1.5rem', padding: '2rem', maxWidth: '520px', width: '100%', boxShadow: '0 20px 50px rgba(0,0,0,0.6)' }}>
-          <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#2dd4bf', textAlign: 'center', marginTop: 0 }}>🔒 Private Ludo Lobby Setup</h2>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#2dd4bf', textAlign: 'center', marginTop: 0 }}>🔒 Private Ludo Lobby Setup</h2>
 
           {privateRoomError && (
             <div style={{ background: 'rgba(239,68,68,0.2)', border: '1px solid rgba(239,68,68,0.4)', color: '#fca5a5', padding: '0.6rem 0.8rem', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '1rem', textAlign: 'center' }}>
@@ -1259,7 +1299,8 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
                   borderRadius: '10px',
                   color: '#fbbf24',
                   fontSize: '2rem',
-                  fontFamily: 'Space Mono, monospace',
+                  fontFamily: 'var(--font-body)',
+                  fontVariantNumeric: 'tabular-nums',
                   fontWeight: 'bold',
                   letterSpacing: '4px',
                   textAlign: 'center',
@@ -1348,7 +1389,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
     return (
       <div className="landing-v2-container" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ background: 'rgba(15,23,42,0.95)', border: '1.5px solid #2dd4bf', borderRadius: '1.5rem', padding: '2rem', maxWidth: '580px', width: '100%', boxShadow: '0 20px 50px rgba(0,0,0,0.6)' }}>
-          <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#2dd4bf', margin: 0, textAlign: 'center' }}>🚪 Match Waiting Room</h2>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#2dd4bf', margin: 0, textAlign: 'center' }}>🚪 Match Waiting Room</h2>
           <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '0.9rem', margin: '0.3rem 0 1.2rem 0' }}>
             Room Code: <strong style={{ color: '#fbbf24' }}>#{roomCode4 || 'QUICK-MATCH'}</strong> · {playerMode} Players · {tokenCount} Tokens
           </p>
@@ -1665,9 +1706,11 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
                     {tokens.map((t, idx) => {
                       const [r, c] = getLudoPos(t, idx);
                       const isMyTurn = turn === userColor;
-                      const isMovable = (isMyTurn && mustMove && !t.isHome && (
-                        (t.inYard && diceVal === 6) || (!t.inYard && t.pos + (diceVal || 0) <= 56)
-                      ) && t.color === turn) || (snapshot?.ludoState?.movableTokens?.some((tok: any) => tok.id === `${t.color}-${idx % 4}`));
+                      const isMovable = isMyTurn && !t.isHome && t.color === turn && (
+                        snapshot?.ludoState
+                          ? (snapshot.ludoState.phase === 'awaiting-choice' && (snapshot.ludoState.movableTokens || []).some((tok: any) => tok.id === (t.serverTokenId || `${t.color}-${idx % 4}`)))
+                          : (mustMove && ((t.inYard && diceVal === 6) || (!t.inYard && t.pos + (diceVal || 0) <= 56)))
+                      );
 
                       return (
                         <div
@@ -1709,7 +1752,16 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
 
             <div className="ludo-ctrl-body">
               {/* 3D DIE BOX */}
-              <div className="ludo-die-box">
+              <div
+                className="ludo-die-box"
+                onClick={() => {
+                  if (canRoll) handleRollDice();
+                }}
+                style={{ cursor: canRoll ? 'pointer' : 'default' }}
+                role="button"
+                tabIndex={canRoll ? 0 : -1}
+                aria-label="Roll dice"
+              >
                 <div
                   className={`ludo-die ${isRolling ? 'rolling' : ''}`}
                   style={{
@@ -1761,7 +1813,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
                     type="button"
                     className="ludo-cta-btn"
                     onClick={handleRollDice}
-                    disabled={turn !== userColor || isRolling || mustMove || !!winner}
+                    disabled={!canRoll}
                   >
                     {isRolling ? 'Rolling Die…' : mustMove ? 'Move Pawn on Board →' : 'Roll Dice 🎲'}
                   </button>
@@ -1846,7 +1898,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
             onClick={(e) => e.stopPropagation()}
           >
             <span style={{ fontSize: '3rem', display: 'block', marginBottom: '0.6rem' }}>🚪</span>
-            <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#f87171', margin: '0 0 0.6rem 0', fontSize: '1.4rem' }}>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#f87171', margin: '0 0 0.6rem 0', fontSize: '1.4rem' }}>
               Leave Active Match?
             </h2>
             <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: '1.55', margin: '0 0 1.5rem 0' }}>
@@ -1886,7 +1938,7 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
         <div className="modal-backdrop">
           <div className="modal panel" style={{ background: '#0f172a', padding: '2rem', borderRadius: '1.5rem', border: '2px solid #fbbf24', maxWidth: '480px', width: '100%', textAlign: 'center' }}>
             <span style={{ fontSize: '4rem' }}>🏆</span>
-            <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#fbbf24', margin: '0.5rem 0' }}>MATCH COMPLETED!</h2>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#fbbf24', margin: '0.5rem 0' }}>MATCH COMPLETED!</h2>
             <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>Ludo Kingdom Final Match Rankings (1st - 4th):</p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', margin: '1.2rem 0' }}>
@@ -1915,7 +1967,21 @@ export function LudoGame({ user, ensureGuest, snapshot, socket, roomMeta, server
               >
                 Home
               </button>
-              <button onClick={() => initBoardGame()} className="btn btn-primary" style={{ flex: 1 }}>Play Again 🔄</button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (snapshot) {
+                    if (socket) socket.emit('match:rematch');
+                    setResultModal(false);
+                  } else {
+                    initBoardGame();
+                  }
+                }}
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+              >
+                Play Again 🔄
+              </button>
             </div>
           </div>
         </div>

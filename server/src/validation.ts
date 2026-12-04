@@ -9,7 +9,8 @@ export const roomOptionsSchema = z.object({
   targetScore: z.number().int().min(50).max(1000).default(500),
   maxRounds: z.number().int().min(1).max(20).default(5),
   rules: z.object({ stacking: z.boolean().optional(), sevenZero: z.boolean().optional(), jumpIn: z.boolean().optional() }).default({}),
-  customCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,6}$/).optional()
+  customCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,6}$/).optional(),
+  ludoColor: z.enum(['red', 'green', 'yellow', 'blue']).optional()
 }).refine((options) => options.botCount <= options.maxPlayers - 1, { message: 'Leave at least one seat for the host.', path: ['botCount'] })
   .refine((options) => !options.autoStart || options.botCount > 0, { message: 'Quick start is only available for bot matches.', path: ['autoStart'] });
 export const guestSchema = z.object({ username: z.string().max(24).optional(), avatarPreset: z.string().max(32).optional(), sessionToken: z.string().max(128).optional() });

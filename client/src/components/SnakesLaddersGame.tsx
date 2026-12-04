@@ -684,7 +684,7 @@ export function SnakesLaddersGame({
           <div className="wrap">
             <div className="ctaband" style={{ background: 'linear-gradient(135deg, rgba(34,197,94,0.3) 0%, rgba(139,92,246,0.3) 100%)', border: '1px solid rgba(34,197,94,0.4)', borderRadius: '1.5rem', padding: '2.5rem 3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
               <div>
-                <h2 style={{ fontSize: '2.2rem', fontFamily: 'Fredoka, sans-serif', color: '#fff', margin: '0 0 0.5rem 0' }}>Your seat's open. Slither in and find out.</h2>
+                <h2 style={{ fontSize: '2.2rem', fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#fff', margin: '0 0 0.5rem 0' }}>Your seat's open. Slither in and find out.</h2>
                 <p style={{ color: '#cbd5e1', margin: 0, maxWidth: '600px' }}>No account needed to try an arcade match — sign in later to save your stats and climb the Snake Classic leaderboard.</p>
               </div>
               <button type="button" className="btn btn-primary" onClick={handleSinglePlayerClassic} style={{ padding: '0.9rem 1.8rem', fontSize: '1.05rem', background: '#16a34a' }}>
@@ -721,7 +721,7 @@ export function SnakesLaddersGame({
     return (
       <div className="landing-v2-container" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ background: 'rgba(15,23,42,0.95)', border: '1.5px solid #a78bfa', borderRadius: '1.5rem', padding: '2rem', maxWidth: '520px', width: '100%', boxShadow: '0 20px 50px rgba(0,0,0,0.6)' }}>
-          <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#a78bfa', textAlign: 'center', marginTop: 0 }}>⚙️ Select Grid & Rules</h2>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#a78bfa', textAlign: 'center', marginTop: 0 }}>⚙️ Select Grid & Rules</h2>
 
           {/* GRID SIZE SELECTION */}
           <div style={{ margin: '1.2rem 0' }}>
@@ -796,7 +796,7 @@ export function SnakesLaddersGame({
     return (
       <div className="landing-v2-container" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ background: 'rgba(15,23,42,0.95)', border: '1.5px solid #a78bfa', borderRadius: '1.5rem', padding: '2rem', maxWidth: '520px', width: '100%' }}>
-          <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#a78bfa', textAlign: 'center', marginTop: 0 }}>🏆 Snake High Scores</h2>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#a78bfa', textAlign: 'center', marginTop: 0 }}>🏆 Snake High Scores</h2>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', margin: '1.5rem 0' }}>
             {leaderboard.map((item, idx) => (
@@ -1058,7 +1058,7 @@ export function SnakesLaddersGame({
             onClick={(e) => e.stopPropagation()}
           >
             <span style={{ fontSize: '3rem', display: 'block', marginBottom: '0.6rem' }}>🚪</span>
-            <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#f87171', margin: '0 0 0.6rem 0', fontSize: '1.4rem' }}>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#f87171', margin: '0 0 0.6rem 0', fontSize: '1.4rem' }}>
               Leave Active Snake Run?
             </h2>
             <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: '1.55', margin: '0 0 1.5rem 0' }}>
@@ -1098,7 +1098,7 @@ export function SnakesLaddersGame({
         <div className="modal-backdrop">
           <div className="modal panel" style={{ background: '#0f172a', padding: '2rem', borderRadius: '1.5rem', border: '2px solid #ef4444', maxWidth: '440px', width: '100%', textAlign: 'center' }}>
             <span style={{ fontSize: '4rem' }}>💥</span>
-            <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#ef4444', margin: '0.5rem 0' }}>GAME OVER</h2>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: '#ef4444', margin: '0.5rem 0' }}>GAME OVER</h2>
             <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>Final Score: <strong style={{ color: '#22c55e', fontSize: '1.5rem' }}>{score} pts</strong></p>
             {score >= highScore && score > 0 && (
               <div style={{ background: 'rgba(251,191,36,0.18)', border: '1px solid #fbbf24', padding: '0.5rem', borderRadius: '8px', color: '#fbbf24', fontWeight: 'bold', fontSize: '0.88rem', margin: '0.8rem 0' }}>

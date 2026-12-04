@@ -60,7 +60,7 @@ export function ShareInviteModal({ roomCode, gameType = 'uno', roomMeta, snapsho
           {gameType === 'ludo' ? '🎲' : gameType === 'snake' ? '🐍' : '🃏'}
         </div>
 
-        <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#fbbf24', margin: '0.2rem 0' }}>
+        <h2 style={{ fontFamily: 'var(--font-heading)', color: '#fbbf24', margin: '0.2rem 0', fontWeight: 800 }}>
           INVITE PLAYERS
         </h2>
         <p style={{ color: '#94a3b8', fontSize: '0.88rem', margin: '0.2rem 0 1.2rem 0' }}>
@@ -82,7 +82,7 @@ export function ShareInviteModal({ roomCode, gameType = 'uno', roomMeta, snapsho
         >
           <div>
             <span style={{ fontSize: '0.72rem', color: '#94a3b8', display: 'block', textTransform: 'uppercase' }}>Room Code</span>
-            <strong style={{ color: '#fff', fontSize: '1.1rem', fontFamily: 'Space Mono, monospace', letterSpacing: '1px' }}>
+            <strong style={{ color: '#fff', fontSize: '1.1rem', fontFamily: 'var(--font-body)', fontVariantNumeric: 'tabular-nums', letterSpacing: '2px' }}>
               {roomCode}
             </strong>
           </div>
@@ -119,7 +119,8 @@ export function ShareInviteModal({ roomCode, gameType = 'uno', roomMeta, snapsho
           <span
             style={{
               color: '#38bdf8',
-              fontFamily: 'Space Mono, monospace',
+              fontFamily: 'var(--font-body)',
+              fontVariantNumeric: 'tabular-nums',
               fontSize: '0.82rem',
               overflow: 'hidden',
               textOverflow: 'ellipsis',

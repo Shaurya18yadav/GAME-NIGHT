@@ -41,7 +41,7 @@ export function SharedMatchOverModal({
       >
         <span style={{ fontSize: '4rem', display: 'block', marginBottom: '0.4rem' }}>🏆</span>
 
-        <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#fbbf24', margin: '0 0 0.4rem 0', fontSize: '2rem' }}>
+        <h2 style={{ fontFamily: 'var(--font-heading)', color: '#fbbf24', margin: '0 0 0.4rem 0', fontSize: '2rem', fontWeight: 800 }}>
           MATCH COMPLETED!
         </h2>
         <p style={{ color: '#94a3b8', fontSize: '0.92rem', margin: '0 0 1.2rem 0' }}>

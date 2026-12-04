@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createDeck, isWild, scoreCard, shuffle } from './deck.js';
 import type { Card, CardValue, Color, GameState, HouseRules, Player } from './types.js';
 
@@ -91,6 +92,8 @@ export class UnoGame {
       player.score = 0;
       player.hand = [];
       player.unoCalled = false;
+      player.roundPoints = undefined;
+      player.roundRank = undefined;
     }
   }
 
@@ -106,6 +109,8 @@ export class UnoGame {
       player.hand = [];
       player.unoCalled = false;
       player.drewCardId = undefined;
+      player.roundPoints = undefined;
+      player.roundRank = undefined;
       for (let count = 0; count < 7; count++) player.hand.push(this.takeCard());
     }
     // Wild Draw Four cannot be an opening discard card; return it and draw again.
@@ -364,13 +369,67 @@ export class UnoGame {
 
   private finishRound(winnerId: string): void {
     const winner = this.requirePlayer(winnerId);
-    const points = this.state.players.filter((player) => player.id !== winnerId).reduce((total, player) => total + player.hand.reduce((sum, card) => sum + scoreCard(card), 0), 0);
-    winner.score += points;
+    const opponentCardSum = this.state.players
+      .filter((player) => player.id !== winnerId)
+      .reduce((total, player) => total + player.hand.reduce((sum, card) => sum + scoreCard(card), 0), 0);
+
+    // Rank other players based on fewest remaining cards, then lowest remaining card points
+    const others = this.state.players.filter((player) => player.id !== winnerId);
+    others.sort((a, b) => {
+      if (a.hand.length !== b.hand.length) {
+        return a.hand.length - b.hand.length;
+      }
+      const ptsA = a.hand.reduce((sum, c) => sum + scoreCard(c), 0);
+      const ptsB = b.hand.reduce((sum, c) => sum + scoreCard(c), 0);
+      return ptsA - ptsB;
+    });
+
+    const rankedPlayers = [winner, ...others];
+    const totalPlayers = rankedPlayers.length;
+
+    for (let index = 0; index < rankedPlayers.length; index++) {
+      const p = rankedPlayers[index];
+      const rank = index + 1;
+      let pointsEarned = 0;
+
+      if (rank === 1) {
+        // 1st place: all cards in opponents' hands + 100 bonus points
+        pointsEarned = opponentCardSum + 100;
+      } else if (rank === 2) {
+        pointsEarned = totalPlayers === 2 ? 40 : 60;
+      } else if (rank === 3) {
+        pointsEarned = totalPlayers === 3 ? 25 : 30;
+      } else if (rank === 4) {
+        pointsEarned = 15;
+      } else {
+        pointsEarned = 10;
+      }
+
+      p.score += pointsEarned;
+      p.roundPoints = pointsEarned;
+      p.roundRank = rank;
+    }
+
     this.state.roundWinnerId = winnerId;
     this.state.pendingDraw = undefined;
-    if (winner.score >= this.state.targetScore || this.state.round >= this.state.maxRounds) {
+
+    // Log the round results to chat
+    const roundSummary = rankedPlayers
+      .map((p, i) => `${i + 1}${i === 0 ? 'st' : i === 1 ? 'nd' : i === 2 ? 'rd' : 'th'}: ${p.username} (+${p.roundPoints} pts)`)
+      .join(', ');
+    this.state.chat.push({
+      id: randomUUID(),
+      playerId: 'system',
+      username: 'SYSTEM',
+      text: `🏁 Round ${this.state.round} ended! Points by position: ${roundSummary}`,
+      createdAt: Date.now(),
+      reactions: {}
+    });
+
+    const highestScorer = [...this.state.players].sort((a, b) => b.score - a.score)[0];
+    if (highestScorer.score >= this.state.targetScore || this.state.round >= this.state.maxRounds) {
       this.state.status = 'match-over';
-      this.state.winnerId = [...this.state.players].sort((a, b) => b.score - a.score)[0].id;
+      this.state.winnerId = highestScorer.id;
     } else {
       this.state.status = 'round-over';
     }
@@ -413,7 +472,9 @@ export class UnoGame {
         connected: player.connected, isBot: Boolean(player.isBot), isHost: Boolean(player.isHost),
         joinedAt: player.joinedAt, score: player.score, handCount: player.hand.length,
         unoCalled: player.unoCalled, isYou: player.id === viewerId, ludoColor: player.ludoColor,
-        disconnectDeadline: player.disconnectDeadline
+        disconnectDeadline: player.disconnectDeadline,
+        roundPoints: player.roundPoints,
+        roundRank: player.roundRank
       })),
       spectatorCount: this.state.spectators.size,
       topCard: top ? { id: top.id, color: top.color, value: top.value } : undefined,

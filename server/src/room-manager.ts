@@ -78,7 +78,7 @@ function pickBestLudoToken(list: { id: string; pos: number }[], toks: Record<Col
   return [...list].sort((a, b) => b.pos - a.pos)[0];
 }
 
-type RoomOptions = { gameType?: 'uno' | 'ludo' | 'snake'; isPrivate: boolean; maxPlayers: number; botCount: number; autoStart: boolean; targetScore: number; maxRounds: number; rules: Partial<HouseRules>; customCode?: string };
+type RoomOptions = { gameType?: 'uno' | 'ludo' | 'snake'; isPrivate: boolean; maxPlayers: number; botCount: number; autoStart: boolean; targetScore: number; maxRounds: number; rules: Partial<HouseRules>; customCode?: string; ludoColor?: 'red' | 'green' | 'yellow' | 'blue' };
 type Room = {
   code: string;
   gameType: 'uno' | 'ludo' | 'snake';
@@ -126,15 +126,17 @@ export class RoomManager {
     
     // Default Ludo colors assignment
     if (gType === 'ludo') {
-      game.state.players[0].ludoColor = 'red';
+      game.state.players[0].ludoColor = options.ludoColor || 'red';
     }
 
+    const allLudoColors: ('red' | 'green' | 'yellow' | 'blue')[] = ['red', 'green', 'blue', 'yellow'];
+    const botColors = allLudoColors.filter((c) => c !== game.state.players[0].ludoColor);
+
     for (let number = 1; number <= options.botCount; number++) {
-      const botColor: ('red' | 'green' | 'blue' | 'yellow')[] = ['green', 'blue', 'yellow'];
       game.addPlayer({ id: randomUUID(), username: `${gType === 'ludo' ? 'Ludo Bot' : 'UNO Bot'} ${number}`, isGuest: true, isBot: true });
       const added = game.state.players.at(-1)!;
       added.ready = true;
-      if (gType === 'ludo') added.ludoColor = botColor[number - 1] || 'yellow';
+      if (gType === 'ludo') added.ludoColor = botColors[number - 1] || 'yellow';
     }
     const room: Room = { code, gameType: gType, hostId: creator.id, isPrivate: options.isPrivate, maxPlayers: maxP, game, users: new Map(), rematchVotes: new Set(), voiceUsers: new Set(), persisted: false, createdAt: Date.now() };
     this.rooms.set(code, room);
@@ -366,6 +368,15 @@ export class RoomManager {
   setReady(user: SessionUser, code: string, ready: boolean): void {
     const room = this.requirePlayerRoom(code, user.id);
     room.game.setReady(user.id, ready);
+    this.publish(room, false);
+  }
+
+  setMaxRounds(user: SessionUser, code: string, maxRounds: number): void {
+    const room = this.requirePlayerRoom(code, user.id);
+    if (room.hostId !== user.id) throw new GameRuleError('Only the host can configure match rounds.');
+    if (room.game.state.status !== 'waiting') throw new GameRuleError('Match rounds can only be changed before the match starts.');
+    const safeRounds = Math.max(1, Math.min(20, Math.floor(maxRounds)));
+    room.game.state.maxRounds = safeRounds;
     this.publish(room, false);
   }
 
@@ -930,7 +941,7 @@ export class RoomManager {
     };
   }
 
-  roomInfo(room: Room) { return { code: room.code, gameType: room.gameType, isPrivate: room.isPrivate, players: room.game.state.players.length, bots: room.game.state.players.filter((player) => player.isBot).length, maxPlayers: room.maxPlayers, status: room.game.state.status, hostId: room.hostId, host: room.game.state.players.find((player) => player.id === room.hostId)?.username, rules: room.game.state.rules, createdAt: room.createdAt }; }
+  roomInfo(room: Room) { return { code: room.code, gameType: room.gameType, isPrivate: room.isPrivate, players: room.game.state.players.length, bots: room.game.state.players.filter((player) => player.isBot).length, maxPlayers: room.maxPlayers, status: room.game.state.status, hostId: room.hostId, host: room.game.state.players.find((player) => player.id === room.hostId)?.username, rules: room.game.state.rules, maxRounds: room.game.state.maxRounds, createdAt: room.createdAt }; }
 
   private afterGameAction(room: Room): void {
     if (room.game.state.status === 'match-over' && !room.persisted) {

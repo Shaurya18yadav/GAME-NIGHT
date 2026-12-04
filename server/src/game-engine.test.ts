@@ -399,6 +399,101 @@ test('RoomManager supports custom room code and rejects duplicates', () => {
   }, /already exists/);
 });
 
+test('UNO round position point system awards points to every player based on finishing position', () => {
+  const game = new UnoGame('ROOM_POINTS', { maxRounds: 3 });
+  game.addPlayer({ id: 'p1', username: 'Player 1', isGuest: true });
+  game.addPlayer({ id: 'p2', username: 'Player 2', isGuest: true });
+  game.addPlayer({ id: 'p3', username: 'Player 3', isGuest: true });
+  game.addPlayer({ id: 'p4', username: 'Player 4', isGuest: true });
+  game.setReady('p1', true); game.setReady('p2', true); game.setReady('p3', true); game.setReady('p4', true);
+  game.startMatch();
+
+  // Set up controlled hands to simulate finishing round:
+  // p1: 1 card left (will play it to win 1st place)
+  // p2: 1 card left (Rank 2)
+  // p3: 2 cards left (Rank 3)
+  // p4: 4 cards left (Rank 4)
+  game.state.discardPile = [card('top-red', 'red', '5')];
+  game.state.currentColor = 'red';
+  game.state.currentPlayerIndex = 0;
+
+  game.state.players[0].hand = [card('p1-card', 'red', '5')];
+  game.state.players[1].hand = [card('p2-card', 'blue', '2')]; // 2 penalty pts
+  game.state.players[2].hand = [card('p3-c1', 'yellow', '4'), card('p3-c2', 'green', '6')]; // 10 penalty pts
+  game.state.players[3].hand = [card('p4-c1', 'red', '9'), card('p4-c2', 'blue', '8'), card('p4-c3', 'green', '7'), card('p4-c4', null, 'wild')]; // 24 + 50 = 74 penalty pts
+
+  // Player 1 plays their last card to win the round!
+  game.play({ playerId: 'p1', cardId: 'p1-card' });
+
+  assert.equal(game.state.status, 'round-over');
+  assert.equal(game.state.roundWinnerId, 'p1');
+
+  // Verify all 4 players received points according to their position:
+  const p1 = game.state.players[0];
+  const p2 = game.state.players[1];
+  const p3 = game.state.players[2];
+  const p4 = game.state.players[3];
+
+  // Opponent card sum = 2 + 10 + 74 = 86
+  // 1st place: 86 + 100 = 186 pts
+  assert.equal(p1.roundRank, 1);
+  assert.equal(p1.roundPoints, 186);
+  assert.equal(p1.score, 186);
+
+  // 2nd place: 60 pts
+  assert.equal(p2.roundRank, 2);
+  assert.equal(p2.roundPoints, 60);
+  assert.equal(p2.score, 60);
+
+  // 3rd place: 30 pts
+  assert.equal(p3.roundRank, 3);
+  assert.equal(p3.roundPoints, 30);
+  assert.equal(p3.score, 30);
+
+  // 4th place: 15 pts
+  assert.equal(p4.roundRank, 4);
+  assert.equal(p4.roundPoints, 15);
+  assert.equal(p4.score, 15);
+
+  // Snapshots must include roundPoints and roundRank
+  const snap = game.snapshotFor('p1');
+  const snapP1 = snap.players.find((p) => p.id === 'p1')!;
+  const snapP2 = snap.players.find((p) => p.id === 'p2')!;
+  assert.equal(snapP1.roundPoints, 186);
+  assert.equal(snapP2.roundPoints, 60);
+});
+
+test('RoomManager.setMaxRounds allows host to configure rounds before match starts', () => {
+  const ioMock: any = {
+    to: () => ({ emit: () => {} }),
+    sockets: { adapter: { rooms: new Map() } }
+  };
+  const rm = new RoomManager(ioMock);
+  const host = { id: 'host1', username: 'Host', isGuest: false };
+  const guest = { id: 'guest1', username: 'Guest', isGuest: false };
+
+  const info = rm.createRoom(host, {
+    gameType: 'uno',
+    isPrivate: true,
+    maxPlayers: 4,
+    botCount: 0,
+    autoStart: false,
+    targetScore: 500,
+    maxRounds: 5,
+    rules: {}
+  });
+
+  const room = rm['rooms'].get(info.code)!;
+  room.game.addPlayer({ id: guest.id, username: guest.username, isGuest: true });
+
+  // Guest cannot change rounds
+  assert.throws(() => rm.setMaxRounds(guest, info.code, 3), /Only the host/);
+
+  // Host can change rounds
+  rm.setMaxRounds(host, info.code, 10);
+  assert.equal(room.game.state.maxRounds, 10);
+});
+
 
 
 

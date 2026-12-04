@@ -234,7 +234,7 @@ function AuthPanel({ onDone }: { onDone: (u: User) => void }) {
           <p className="otp-subtitle" style={{ fontSize: '0.9rem', color: '#99f6e4', textAlign: 'center' }}>Enter 6-digit verification code sent to <strong>{email}</strong></p>
           {devOtp && (
             <div className="dev-otp-banner" style={{ background: 'rgba(251,191,36,0.15)', color: '#fde047', border: '1px dashed rgba(251,191,36,0.4)', padding: '0.65rem 1rem', borderRadius: '10px', textAlign: 'center', fontSize: '0.95rem', margin: '0.8rem 0' }}>
-              ⚡ <strong>Your Verification Code:</strong> <span style={{ fontFamily: 'Fredoka, sans-serif', fontSize: '1.25rem', letterSpacing: '3px', color: '#ff5e62', marginLeft: '6px', fontWeight: 'bold' }}>{devOtp}</span>
+              ⚡ <strong>Your Verification Code:</strong> <span style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', letterSpacing: '3px', color: '#ff5e62', marginLeft: '6px', fontWeight: 'bold' }}>{devOtp}</span>
             </div>
           )}
           <input
@@ -431,7 +431,7 @@ export function InteractiveCardFan({ badgeText }: { badgeText?: string }) {
         <div className="pile-card" id="discardCard">
           <div className="oval" />
           {topDiscard ? (
-            <span style={{ position: 'relative', zIndex: 2, fontFamily: 'Fredoka, sans-serif', fontWeight: 700, fontSize: '26px', color: colorVar[topDiscard.color], transform: 'rotate(-22deg)' }}>
+            <span style={{ position: 'relative', zIndex: 2, fontFamily: 'var(--font-heading)', fontWeight: 700, fontSize: '26px', color: colorVar[topDiscard.color], transform: 'rotate(-22deg)' }}>
               {topDiscard.face}
             </span>
           ) : (
@@ -695,7 +695,7 @@ function MainHubLanding({ user, setUser, ensureGuest, serverStats }: { user?: Us
                   }}
                 >
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '3.2rem', fontWeight: 900, color: '#fff', textShadow: '0 4px 15px rgba(0,0,0,0.5)', fontFamily: 'Fredoka, sans-serif', letterSpacing: '2px' }}>
+                    <div style={{ fontSize: '3.2rem', fontWeight: 900, color: '#fff', textShadow: '0 4px 15px rgba(0,0,0,0.5)', fontFamily: 'var(--font-heading)', letterSpacing: '2px' }}>
                       🃏 UNO
                     </div>
                     <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fde047', letterSpacing: '4px', textTransform: 'uppercase' }}>
@@ -768,7 +768,7 @@ function MainHubLanding({ user, setUser, ensureGuest, serverStats }: { user?: Us
                   }}
                 >
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '3.2rem', fontWeight: 900, color: '#fff', textShadow: '0 4px 15px rgba(0,0,0,0.5)', fontFamily: 'Fredoka, sans-serif', letterSpacing: '2px' }}>
+                    <div style={{ fontSize: '3.2rem', fontWeight: 900, color: '#fff', textShadow: '0 4px 15px rgba(0,0,0,0.5)', fontFamily: 'var(--font-heading)', letterSpacing: '2px' }}>
                       🎲 LUDO
                     </div>
                     <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#a5f3fc', letterSpacing: '4px', textTransform: 'uppercase' }}>
@@ -841,7 +841,7 @@ function MainHubLanding({ user, setUser, ensureGuest, serverStats }: { user?: Us
                   }}
                 >
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '3.2rem', fontWeight: 900, color: '#fff', textShadow: '0 4px 15px rgba(0,0,0,0.5)', fontFamily: 'Fredoka, sans-serif', letterSpacing: '2px' }}>
+                    <div style={{ fontSize: '3.2rem', fontWeight: 900, color: '#fff', textShadow: '0 4px 15px rgba(0,0,0,0.5)', fontFamily: 'var(--font-heading)', letterSpacing: '2px' }}>
                       🐍 SNAKE
                     </div>
                     <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#86efac', letterSpacing: '4px', textTransform: 'uppercase' }}>
@@ -2508,6 +2508,7 @@ function RoomInner({
         onSwitchGame={(game) => emit('room:switch-game', { gameType: game })}
         onClaimSeat={() => emit('room:claim-seat')}
         onSelectLudoColor={(color) => emit('room:set-color', { color })}
+        onSetRounds={(maxRounds) => emit('room:set-rounds', { maxRounds })}
         onAddBot={() => emit('room:add-bot')}
         onRemoveBot={(botId) => emit('room:remove-bot', { botId })}
         onSendChat={(text) => emit('chat:send', { text })}
@@ -2624,6 +2625,9 @@ function RoomInner({
         <div className="top-bar-center">
           <span className="turn-status-indicator">
             {state.isSpectator ? 'Spectating' : isTurn ? 'YOUR TURN' : `${playersList.find((p) => p.id === state.currentPlayerId)?.username ?? '—'}’s turn`}
+          </span>
+          <span className="round-pill" style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', padding: '0.2rem 0.55rem', borderRadius: '6px', fontSize: '0.78rem', color: '#cbd5e1', fontWeight: 600 }}>
+            Round {state.round || 1}/{state.maxRounds || 5}
           </span>
           {seconds !== undefined && <span className="turn-timer-pill">{seconds}s</span>}
         </div>
@@ -3047,8 +3051,8 @@ function ResultModal({
           </h2>
           <p className="result-subtitle">
             {isMatchOver
-              ? `Target score of ${state.targetScore ?? 500} pts reached!`
-              : 'Round cards tallied.'}
+              ? `Match completed after ${state.round || 1} of ${state.maxRounds || 5} rounds!`
+              : `Round ${state.round || 1} of ${state.maxRounds || 5} completed · Position points awarded to all players!`}
           </p>
         </div>
 
@@ -3059,15 +3063,26 @@ function ResultModal({
               const isWinner = player.id === winnerId;
               return (
                 <div key={player.id} className={`result-row ${isWinner ? 'winner-row' : ''} ${player.isYou ? 'self-row' : ''}`}>
-                  <span className="rank-num">#{idx + 1}</span>
+                  <span className="rank-num">
+                    {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                  </span>
                   <AvatarDisplay url={player.avatarUrl} preset={player.avatarPreset} username={player.username} size="small" />
                   <div className="player-details">
                     <b>{player.username} {player.isYou ? '(You)' : ''} {player.isBot ? '· BOT' : ''}</b>
-                    <small>{player.handCount} cards remaining</small>
+                    <small>
+                      {isWinner ? 'Emptied hand first! (1st Place)' : `${player.handCount} cards remaining (${idx + 1}${idx === 1 ? 'nd' : idx === 2 ? 'rd' : 'th'} Place)`}
+                    </small>
                   </div>
                   <div className="player-score-tag">
-                    {isWinner && <span className="winner-tag-pill">👑 Winner</span>}
-                    <b>{player.score} pts</b>
+                    {isWinner && <span className="winner-tag-pill">👑 1st Place</span>}
+                    <div style={{ textAlign: 'right' }}>
+                      <b style={{ display: 'block' }}>{player.score} pts</b>
+                      {player.roundPoints !== undefined && (
+                        <span style={{ fontSize: '0.78rem', color: '#4ade80', fontWeight: 'bold' }}>
+                          +{player.roundPoints} this round
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

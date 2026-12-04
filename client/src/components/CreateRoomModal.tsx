@@ -15,6 +15,7 @@ export function CreateRoomModal({ onClose, onRoomCreated, initialGameType = 'uno
   const [botCount, setBotCount] = useState(0);
   const [rules, setRules] = useState({ stacking: true, sevenZero: false, jumpIn: false });
   const [targetScore, setTargetScore] = useState(500);
+  const [maxRounds, setMaxRounds] = useState(5);
   const [customCode, setCustomCode] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -51,7 +52,7 @@ export function CreateRoomModal({ onClose, onRoomCreated, initialGameType = 'uno
         maxPlayers,
         botCount,
         targetScore,
-        maxRounds: 5,
+        maxRounds,
         rules,
         customCode: cleanCustomCode || undefined
       });
@@ -81,7 +82,7 @@ export function CreateRoomModal({ onClose, onRoomCreated, initialGameType = 'uno
         <button className="close" onClick={onClose}>×</button>
 
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#2dd4bf', margin: 0, fontSize: '1.8rem' }}>
+          <h2 style={{ fontFamily: 'var(--font-heading)', color: '#2dd4bf', margin: 0, fontSize: '1.8rem', fontWeight: 700 }}>
             ➕ Create Game Hub Room
           </h2>
           <p style={{ color: '#94a3b8', fontSize: '0.88rem', margin: '0.4rem 0 0 0' }}>
@@ -181,9 +182,8 @@ export function CreateRoomModal({ onClose, onRoomCreated, initialGameType = 'uno
                 borderRadius: '8px',
                 fontSize: '0.95rem',
                 fontWeight: 'bold',
-                letterSpacing: '2px',
-                outline: 'none',
-                fontFamily: 'Space Mono, monospace'
+                fontFamily: 'var(--font-body)',
+                fontVariantNumeric: 'tabular-nums'
               }}
             />
           </div>
@@ -219,6 +219,29 @@ export function CreateRoomModal({ onClose, onRoomCreated, initialGameType = 'uno
                   />
                   <span>⚡ Jump-in Rule (Play identical card out of turn)</span>
                 </label>
+              </div>
+
+              <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', color: '#cbd5e1', fontWeight: 'bold', marginBottom: '0.35rem' }}>
+                  🎯 Match Length (Number of Rounds):
+                </label>
+                <select
+                  value={maxRounds}
+                  onChange={(e) => setMaxRounds(Number(e.target.value))}
+                  style={{ width: '100%', background: 'rgba(15,23,42,0.9)', border: '1.5px solid rgba(45,212,191,0.4)', color: '#fbbf24', padding: '0.55rem', borderRadius: '8px', fontSize: '0.88rem', fontWeight: 'bold', outline: 'none' }}
+                >
+                  <option value={1}>1 Round (Single Showdown)</option>
+                  <option value={2}>2 Rounds</option>
+                  <option value={3}>3 Rounds (Best of 3)</option>
+                  <option value={5}>5 Rounds (Standard Match)</option>
+                  <option value={7}>7 Rounds (Long Match)</option>
+                  <option value={10}>10 Rounds (Tournament)</option>
+                  <option value={15}>15 Rounds (Marathon)</option>
+                  <option value={20}>20 Rounds (Ultimate)</option>
+                </select>
+                <small style={{ display: 'block', color: '#94a3b8', fontSize: '0.74rem', marginTop: '0.3rem' }}>
+                  Points are awarded to every player at the end of each round according to their finishing position.
+                </small>
               </div>
             </div>
           )}

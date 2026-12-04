@@ -147,7 +147,7 @@ export function FeedbackSection({
           >
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
-                <h3 style={{ fontSize: '1.2rem', color: accentColor, margin: 0, fontFamily: 'Fredoka, sans-serif' }}>
+                <h3 style={{ fontSize: '1.2rem', color: accentColor, margin: 0, fontFamily: 'var(--font-heading)', fontWeight: 700 }}>
                   Leave Your Feedback ✍️
                 </h3>
                 <span style={{ fontSize: '0.75rem', background: `${accentColor}20`, color: accentColor, padding: '0.2rem 0.55rem', borderRadius: '6px', fontWeight: 'bold' }}>

@@ -557,6 +557,7 @@ io.on('connection', (socket) => {
   action('room:set-color', z.object({ color: z.enum(['red', 'green', 'yellow', 'blue']) }), ({ color }, code) => rooms.setLudoColor(user, code, color));
   action('room:add-bot', z.object({}), (_data, code) => rooms.addBot(user, code));
   action('room:remove-bot', z.object({ botId: z.string().optional() }), ({ botId }, code) => rooms.removeBot(user, code, botId));
+  action('room:set-rounds', z.object({ maxRounds: z.number().int().min(1).max(20) }), ({ maxRounds }, code) => rooms.setMaxRounds(user, code, maxRounds));
   action('room:switch-game', z.object({ game: z.enum(['uno', 'ludo', 'snake']).optional(), gameType: z.enum(['uno', 'ludo', 'snake']).optional() }), (data, code) => rooms.switchGame(user, code, (data.game || data.gameType || 'uno')));
   action('room:claim-seat', z.object({}), (_data, code) => rooms.claimSeat(user, code));
   action('room:rematch', z.object({}), (_data, code) => rooms.rematch(user, code));

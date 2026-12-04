@@ -27,7 +27,7 @@ export function RulebookModal({ onClose, initialTab = 'uno' }: RulebookModalProp
         <button className="close" onClick={onClose}>×</button>
 
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <h2 style={{ fontFamily: 'Fredoka, sans-serif', color: '#2dd4bf', margin: 0, fontSize: '1.8rem' }}>
+          <h2 style={{ fontFamily: 'var(--font-heading)', color: '#2dd4bf', margin: 0, fontSize: '1.8rem', fontWeight: 700 }}>
             📖 Official Rulebook & How to Play
           </h2>
           <p style={{ color: '#94a3b8', fontSize: '0.88rem', margin: '0.4rem 0 0 0' }}>

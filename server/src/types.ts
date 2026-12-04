@@ -30,6 +30,8 @@ export interface Player {
   disconnectDeadline?: number;
   joinedAt?: number;
   isHost?: boolean;
+  roundPoints?: number;
+  roundRank?: number;
 }
 
 export interface PendingDraw {

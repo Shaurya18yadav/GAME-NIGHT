@@ -18,6 +18,7 @@ interface CommonPreMatchLobbyProps {
   onSwitchGame?: (gameType: 'uno' | 'ludo' | 'snake') => void;
   onClaimSeat?: () => void;
   onSelectLudoColor?: (color: 'red' | 'green' | 'yellow' | 'blue') => void;
+  onSetRounds?: (rounds: number) => void;
   onAddBot?: () => void;
   onRemoveBot?: (botId: string) => void;
   onSendChat?: (text: string) => void;
@@ -36,6 +37,7 @@ export function CommonPreMatchLobby({
   onSwitchGame,
   onClaimSeat,
   onSelectLudoColor,
+  onSetRounds,
   onAddBot,
   onRemoveBot,
   onSendChat,
@@ -150,8 +152,8 @@ export function CommonPreMatchLobby({
               </span>
             </div>
 
-            <h1 style={{ fontSize: '1.8rem', margin: 0, fontFamily: 'Fredoka, sans-serif', color: '#fff' }}>
-              Room Code: <strong style={{ color: '#fbbf24', letterSpacing: '2px', fontFamily: 'Space Mono, monospace' }}>{roomCode}</strong>
+            <h1 style={{ fontSize: '1.8rem', margin: 0, fontFamily: 'var(--font-heading)', color: '#fff', fontWeight: 700 }}>
+              Room Code: <strong style={{ color: '#fbbf24', letterSpacing: '2px', fontFamily: 'var(--font-body)', fontVariantNumeric: 'tabular-nums' }}>{roomCode}</strong>
             </h1>
 
             {isHost && onSwitchGame && (
@@ -416,7 +418,45 @@ export function CommonPreMatchLobby({
               </div>
             ) : (
               <div style={{ background: 'rgba(15,23,42,0.5)', padding: '1rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)', marginBottom: '1.5rem' }}>
-                <strong style={{ fontSize: '0.85rem', color: '#2dd4bf', display: 'block', marginBottom: '0.4rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.6rem' }}>
+                  <strong style={{ fontSize: '0.85rem', color: '#2dd4bf', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    🎯 Match Length (Rounds):
+                  </strong>
+                  {isHost && onSetRounds ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>👑 Host Config:</span>
+                      <select
+                        value={snapshot?.maxRounds || roomMeta?.maxRounds || 5}
+                        onChange={(e) => onSetRounds(Number(e.target.value))}
+                        style={{
+                          background: 'rgba(15,23,42,0.9)',
+                          border: '1.5px solid #2dd4bf',
+                          color: '#fbbf24',
+                          fontWeight: 'bold',
+                          padding: '0.35rem 0.65rem',
+                          borderRadius: '8px',
+                          fontSize: '0.82rem',
+                          outline: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <option value={1}>1 Round (Single Showdown)</option>
+                        <option value={2}>2 Rounds</option>
+                        <option value={3}>3 Rounds (Best of 3)</option>
+                        <option value={5}>5 Rounds (Standard Match)</option>
+                        <option value={7}>7 Rounds (Long Match)</option>
+                        <option value={10}>10 Rounds (Tournament)</option>
+                        <option value={15}>15 Rounds (Marathon)</option>
+                        <option value={20}>20 Rounds (Ultimate)</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: '0.85rem', color: '#fbbf24', fontWeight: 'bold', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.3)', padding: '0.25rem 0.65rem', borderRadius: '6px' }}>
+                      {snapshot?.maxRounds || roomMeta?.maxRounds || 5} Rounds
+                    </span>
+                  )}
+                </div>
+                <strong style={{ fontSize: '0.82rem', color: '#94a3b8', display: 'block', marginBottom: '0.35rem' }}>
                   ⚙️ Active House Rules:
                 </strong>
                 <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem', color: '#cbd5e1' }}>
